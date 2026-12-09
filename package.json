@@ -1,6 +1,6 @@
 {
   "name": "pm2-captain",
-  "version": "2.10.0",
+  "version": "2.10.1",
   "description": "A local web control room for PM2 processes and logs",
   "author": "Ivan Pantic",
   "repository": {
@@ -100,7 +100,7 @@
     "@vitejs/plugin-react": "6.0.4",
     "cross-env": "10.1.0",
     "electron": "44.7.2",
-    "electron-builder": "26.15.3",
+    "electron-builder": "26.16.1",
     "electron-updater": "6.8.9",
     "esbuild": "0.28.1",
     "js-yaml": "4.3.0",

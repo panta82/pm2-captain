@@ -120,7 +120,7 @@ Read [development.md](docs/development.md) for more details.
 
 ## Version history
 
-#### `2.10.0` (2026-12-09)
+#### `2.10.1` (2026-12-09)
 
 - Add signed and notarized macOS desktop builds for Apple Silicon and Intel. Download the DMG for your Mac and drag PM2 Captain into Applications.
 - Align the log toolbar with the sidebar.
