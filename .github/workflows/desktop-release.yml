@@ -324,11 +324,12 @@ jobs:
       - name: Signing credentials are present
         env:
           CSC_LINK: ${{ secrets.MAC_CERTIFICATE }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          for name in CSC_LINK APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
             if [[ -z "${!name}" ]]; then
               echo "$name is not configured; production Mac builds must be signed and notarized." >&2
               exit 1
@@ -346,11 +347,12 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: npx electron-builder --config electron-builder.yml --mac --publish never --config.mac.notarize=true
+        run: npx electron-builder --config electron-builder.yml --mac --publish never --config.forceCodeSigning=true --config.mac.notarize=true
       - name: Verify signatures and notarization
         run: |
           for app in build/desktop/release/mac*/"PM2 Captain.app"; do
             codesign --verify --deep --strict --verbose=2 "$app"
+            xcrun stapler validate "$app"
             spctl --assess --type execute --verbose "$app"
           done
       - run: npm run desktop:verify -- --targets mac
@@ -360,8 +362,11 @@ jobs:
           arch="$(uname -m)"
           app_dir="build/desktop/release/mac-${arch/x86_64/x64}"
           [[ -d "$app_dir" ]] || app_dir="build/desktop/release/mac"
-          cp -R "$app_dir/PM2 Captain.app" "$RUNNER_TEMP/"
-          node support/desktop/smoke-packaged.mjs run "$RUNNER_TEMP/PM2 Captain.app/Contents/MacOS/PM2 Captain"
+          # Outside Applications the first-launch move prompt blocks unattended startup.
+          mkdir -p "$HOME/Applications"
+          smoke_dir="$(mktemp -d "$HOME/Applications/pm2-captain-smoke.XXXXXXXX")"
+          ditto "$app_dir/PM2 Captain.app" "$smoke_dir/PM2 Captain.app"
+          node support/desktop/smoke-packaged.mjs run "$smoke_dir/PM2 Captain.app/Contents/MacOS/PM2 Captain"
       - uses: actions/upload-artifact@v7
         with:
           name: mac-release

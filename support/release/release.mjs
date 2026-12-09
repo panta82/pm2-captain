@@ -32,8 +32,8 @@ import { fileURLToPath } from 'node:url';
 
 export const PACKAGE_NAME = 'pm2-captain';
 
-/** Add mac when signing is configured. Keep shipped platforms in later releases for updates. */
-export const RELEASE_PLATFORMS = Object.freeze(['linux']);
+/** Keep shipped platforms in later releases so installed apps can find their update manifests. */
+export const RELEASE_PLATFORMS = Object.freeze(['linux', 'mac']);
 
 /** A failure with a stable code; the command line exits with its exit code. */
 export class ReleaseError extends Error {

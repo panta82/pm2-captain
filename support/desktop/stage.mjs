@@ -73,12 +73,21 @@ for (const file of readdirSync(libPath.join(stageDir, 'dist/desktop'), { recursi
   }
 }
 
-// Production dependencies, exactly as locked for the npm package.
+// Skip optional dependencies so chokidar uses Node's watcher on macOS. Its
+// optional fsevents addon would otherwise ship in both architecture builds.
 cpSync(libPath.join(rootDir, 'package.json'), libPath.join(stageDir, 'package.json'));
 cpSync(libPath.join(rootDir, 'package-lock.json'), libPath.join(stageDir, 'package-lock.json'));
 execFileSync(
   'npm',
-  ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'],
+  [
+    'ci',
+    '--omit=dev',
+    '--omit=optional',
+    '--ignore-scripts',
+    '--no-audit',
+    '--no-fund',
+    '--loglevel=error',
+  ],
   { cwd: stageDir, stdio: 'inherit', env: { ...process.env, ELECTRON_SKIP_BINARY_DOWNLOAD: '1' } }
 );
 rmSync(libPath.join(stageDir, 'package-lock.json'));

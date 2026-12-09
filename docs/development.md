@@ -235,7 +235,7 @@ npm run desktop:package:mac    # DMG and ZIP for arm64 and x64, on macOS
 npm run desktop:verify        # artifacts and update manifests
 ```
 
-`npm run build` compiles the backend and UI. `npm run desktop:stage` combines that output, bundled main/preload code and production dependencies from `npm ci --omit=dev` in `build/desktop/app`. Its version comes from the root package. The npm package remains separate and has no Electron dependency.
+`npm run build` compiles the backend and UI. `npm run desktop:stage` combines that output, bundled main/preload code and production dependencies from `npm ci --omit=dev --omit=optional` in `build/desktop/app`. Its version comes from the root package. The npm package remains separate and has no Electron dependency.
 
 Each Linux target gets its own electron-builder run. Concurrent builds share a directory and can overwrite the `package-type` file used to select the updater. `support/desktop/package-linux.mjs` merges the separate manifests into `latest-linux.yml`. RPM builds need `rpmbuild`.
 
@@ -278,7 +278,7 @@ A version tag builds a draft GitHub Release. Publishing that draft releases the 
 3. Download and try the draft's files. Publish it through GitHub's UI or your own API credentials. A publication made with a workflow's `GITHUB_TOKEN` does not trigger the npm workflow.
 4. `npm-publish.yml` publishes the attached tarball through npm trusted publishing, without rebuilding it or running package scripts.
 
-`RELEASE_PLATFORMS` in `support/release/release.mjs` selects the desktop platforms for each tagged commit. It currently contains only `linux`. The Mac job is skipped, and both draft and npm publication checks require the complete Linux asset set. Add `mac` once the signing credentials below are configured. Keep every shipped platform enabled in later releases so its updater always finds a manifest.
+`RELEASE_PLATFORMS` in `support/release/release.mjs` enables Linux and macOS. Both the draft and npm publication checks require the Linux packages, Apple Silicon and Intel DMGs and ZIPs, and both platforms' update manifests. Keep every shipped platform enabled in later releases so its updater always finds a manifest.
 
 The draft also carries `pm2-captain-<version>-release.json`, recording the tested commit, enabled desktop platforms and npm archive checksum. Before checking out repository code, the publish job requires the run's ref and SHA, the current peeled tag, and that recorded commit to agree. It then checks out the recorded commit and verifies that the release is published, stable and complete for those platforms, and that the downloaded archive matches the metadata.
 
@@ -294,8 +294,8 @@ An already published npm version passes only if its archive has the same integri
 
 Mac builds require these repository secrets:
 
-- `MAC_CERTIFICATE`: Developer ID Application certificate.
-- `MAC_CERTIFICATE_PASSWORD`.
+- `MAC_CERTIFICATE`: base64-encoded PKCS#12 bundle containing the Developer ID Application certificate, its private key, and Apple's Developer ID intermediate certificate.
+- `MAC_CERTIFICATE_PASSWORD`: password used to export the bundle.
 - `APPLE_ID`.
 - `APPLE_APP_SPECIFIC_PASSWORD`.
 - `APPLE_TEAM_ID`.

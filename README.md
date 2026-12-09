@@ -52,8 +52,8 @@ Pick your build from the [releases page](https://github.com/panta82/pm2-captain/
 | Debian or Ubuntu, x64         | `pm2-captain-desktop_<version>_amd64.deb`  | Open with your package manager.         |
 | Fedora, RHEL or openSUSE, x64 | `pm2-captain-desktop-<version>.x86_64.rpm` | Open with your package manager.         |
 | Other Linux, x64              | `PM2-Captain-x86_64.AppImage`              | Make the file executable, then open it. |
-
-macOS desktop builds will follow. The npm CLI remains available on macOS.
+| macOS, Apple Silicon          | `PM2-Captain-<version>-arm64.dmg`          | Drag PM2 Captain into Applications.     |
+| macOS, Intel                  | `PM2-Captain-<version>-x64.dmg`            | Drag PM2 Captain into Applications.     |
 
 For AppImage-s, we recommend using the [AppImageLauncher](https://github.com/TheAssassin/AppImageLauncher). Otherwise, make the AppImage executable with:
 
@@ -119,6 +119,11 @@ Read [this guide](docs/service_setup.md) for details.
 Read [development.md](docs/development.md) for more details.
 
 ## Version history
+
+#### `2.10.0` (2026-12-09)
+
+- Add signed and notarized macOS desktop builds for Apple Silicon and Intel. Download the DMG for your Mac and drag PM2 Captain into Applications.
+- Align the log toolbar with the sidebar.
 
 #### `2.9.0` (2026-11-08)
 
