@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { ChevronRight, Eye, Plus, RotateCw, Server, Settings2, X } from 'lucide-react';
+import { ChevronRight, Eye, Plus, RotateCw, Server, Settings2 } from 'lucide-react';
 import { useEffect } from 'react';
 
 import { useProcessListFilter } from '@/lib/process_list_filter';
@@ -13,6 +13,7 @@ import { DaemonRetryButton, isDaemonConnecting } from '@/components/daemon_actio
 import { useDaemonManager } from '@/components/daemon_manager';
 import { DaemonStatusIcon, daemonColorStyle } from '@/components/daemon_option';
 import { ErrorPanel } from '@/components/error_panel';
+import { FilteredOutButton } from '@/components/filtered_out_button';
 import { Highlighted } from '@/components/highlighted';
 import { ProcessActions } from '@/components/process_actions';
 import { ProcessStack } from '@/components/process_stack';
@@ -82,7 +83,7 @@ function AllProcessesBand() {
       className="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-surface-menu px-7"
     >
       <h1 className="min-w-0 truncate text-xl font-bold text-white">
-        {search
+        {search || listedProcesses.length < total
           ? `${listedProcesses.length} of ${total} processes`
           : `${total} process${total === 1 ? '' : 'es'}`}
       </h1>
@@ -97,13 +98,10 @@ function AllProcessesBand() {
   );
 }
 
-/** The top band with a daemon selected: where it is, how it is doing, and what can be done. */
+/** The top band with a daemon selected. Its row in the table has the totals. */
 function DaemonBand({ daemon }: { daemon: IDaemonSummary }) {
-  const navigate = useNavigate();
-  const { data, locationOf } = useProcessTree();
+  const { locationOf } = useProcessTree();
   const daemonManager = useDaemonManager();
-  const processes = (data?.processes ?? []).filter(process => process.daemonId === daemon.daemonId);
-  const isOnline = daemon.status === 'online';
   const location = locationOf(daemon.daemonId);
 
   return (
@@ -123,43 +121,21 @@ function DaemonBand({ daemon }: { daemon: IDaemonSummary }) {
           {location}
         </span>
       ) : null}
-      {isOnline ? (
-        <>
-          <ProcessStack processes={processes} />
-          <ProcessTotals processes={processes} />
-        </>
-      ) : null}
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        {!isOnline && !isDaemonConnecting(daemon.status) ? (
+        {daemon.status !== 'online' && !isDaemonConnecting(daemon.status) ? (
           <DaemonRetryButton daemonId={daemon.daemonId} isPrimary />
         ) : null}
         <Button onClick={() => daemonManager.open('daemon', daemon.daemonId)}>
           <Settings2 className="size-4" />
           Edit
         </Button>
-        <Button
-          variant="ghost"
-          className="size-10 p-0"
-          aria-label="Close daemon"
-          title="Back to every process (Esc)"
-          onClick={() => navigate({ to: '/' })}
-        >
-          <X className="size-4" />
-        </Button>
       </div>
     </section>
   );
 }
 
-/** The top band with a namespace selected: its daemon, and its processes added up. */
+/** The top band with a namespace selected. Its row in the table has the totals. */
 function NamespaceBand({ daemon, namespace }: { daemon: IDaemonSummary; namespace: string }) {
-  const navigate = useNavigate();
-  const { data } = useProcessTree();
-  const processes = (data?.processes ?? []).filter(
-    process => process.daemonId === daemon.daemonId && process.namespace === namespace
-  );
-  const { restarts } = sumProcesses(processes);
-
   return (
     <section
       data-component="NamespaceBand"
@@ -178,30 +154,6 @@ function NamespaceBand({ daemon, namespace }: { daemon: IDaemonSummary; namespac
         /
       </span>
       <h1 className="min-w-0 truncate text-xl font-bold text-white">{namespace}</h1>
-      <span className="shrink-0 font-mono text-[10px] text-muted uppercase">
-        {processes.length} process{processes.length === 1 ? '' : 'es'}
-      </span>
-      {daemon.status === 'online' ? (
-        <>
-          <ProcessStack processes={processes} />
-          <ProcessTotals processes={processes} />
-          <span className="flex shrink-0 items-center gap-1.5 font-mono text-xs text-muted tabular-nums">
-            <RotateCw className="size-3" aria-label="Restarts" />
-            <b className="font-normal text-white">{restarts}</b>
-          </span>
-        </>
-      ) : null}
-      <div className="ml-auto flex shrink-0 items-center gap-2">
-        <Button
-          variant="ghost"
-          className="size-10 p-0"
-          aria-label="Close namespace"
-          title={`Back to ${daemon.label} (Esc)`}
-          onClick={() => navigate(daemonLink(daemon.daemonId))}
-        >
-          <X className="size-4" />
-        </Button>
-      </div>
     </section>
   );
 }
@@ -322,6 +274,7 @@ function ProcessCards() {
             />
           )
         )}
+        <FilteredOutButton className="rounded-lg px-1" />
       </div>
     </main>
   );

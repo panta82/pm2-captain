@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, RotateCw } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
 import { type ReactNode, memo } from 'react';
 
 import type { IProcessSortKey } from '@/lib/process_sort';
@@ -9,6 +9,7 @@ import type { IProcessSummary } from '@shared/contracts';
 
 import { Highlighted } from './highlighted';
 import { ProcessActions } from './process_actions';
+import { SortArrow } from './sort_arrow';
 
 /**
  * The columns right of the tree. The header and every row use these tracks, so
@@ -25,9 +26,9 @@ const RESTARTS_CELL_CLASS = 'truncate px-1 text-center';
 
 export const STATS_COLUMNS: Array<{
   key: IProcessSortKey;
-  /** Accessible name and sort menu text. */
+  /** Accessible name, and its text in the sort and filter panel. */
   name: string;
-  /** Column header and sort button text. */
+  /** Column header text. */
   label: string;
   header?: ReactNode;
 }> = [
@@ -87,21 +88,12 @@ export function ProcessStatsHeader() {
               >
                 {column.header ?? column.label}
                 {isSorted ? (
-                  sort.isDescending ? (
-                    <ChevronDown
-                      className={cn(
-                        'size-3 shrink-0',
-                        column.header && 'absolute top-1/2 left-full ml-0.5 -translate-y-1/2'
-                      )}
-                    />
-                  ) : (
-                    <ChevronUp
-                      className={cn(
-                        'size-3 shrink-0',
-                        column.header && 'absolute top-1/2 left-full ml-0.5 -translate-y-1/2'
-                      )}
-                    />
-                  )
+                  <SortArrow
+                    isDescending={sort.isDescending}
+                    className={cn(
+                      column.header && 'absolute top-1/2 left-full ml-1 -translate-y-1/2'
+                    )}
+                  />
                 ) : null}
               </button>
             </div>

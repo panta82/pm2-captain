@@ -9,6 +9,11 @@ import {
   useState,
 } from 'react';
 
+import {
+  type IActivityFilter,
+  applyActivityFilter,
+  parseActivityFilter,
+} from '@/lib/activity_filter';
 import { readPreference, writePreference } from '@/lib/preferences';
 import { useFilteredProcesses, useProcessListFilter } from '@/lib/process_list_filter';
 import { daemonLink, namespaceLink } from '@/lib/process_route';
@@ -22,6 +27,7 @@ import {
 import {
   type ITreeRow,
   buildTreeRows,
+  countListedProcesses,
   daemonRowKey,
   findFilterMatches,
   namespaceRowKey,
@@ -38,6 +44,7 @@ const COLLAPSED_NAMESPACES_STORAGE_KEY =
   'pm2-captain-collapsed-namespaces' satisfies IDesktopPreferenceKey;
 const PINNED_STORAGE_KEY = 'pm2-captain-pinned-processes' satisfies IDesktopPreferenceKey;
 const SORT_STORAGE_KEY = 'pm2-captain-process-sort' satisfies IDesktopPreferenceKey;
+const ACTIVITY_STORAGE_KEY = 'pm2-captain-activity-filter' satisfies IDesktopPreferenceKey;
 
 /** Only the destination of an SSH daemon: its other arguments can carry sensitive values. */
 function describeLocation(config: IDaemonConfig): string {
@@ -92,14 +99,22 @@ function useKeySetPreference(
 export interface IProcessTree {
   data: IProcessListResult | undefined;
   rows: ITreeRow[];
-  /** All processes the filter lists, also those inside closed daemons. */
+  /** All processes but those the activity filter hides, whatever the text filter finds. */
+  processes: IProcessSummary[];
+  /** All processes the filters list, also those inside closed daemons. */
   listedProcesses: IProcessSummary[];
+  /** How many processes the text filter and the activity filter keep out of the tree. */
+  filteredOutCount: number;
+  /** Clears both filters. */
+  clearFilters: () => void;
   highlight: RegExp | null;
   filterError: string;
   sort: IProcessSort | null;
   setSort: (next: IProcessSort | null) => void;
   /** A column header was clicked. */
   cycleSort: (key: IProcessSortKey) => void;
+  activity: IActivityFilter;
+  setActivity: (next: IActivityFilter) => void;
   toggleDaemon: (daemonId: string) => void;
   toggleNamespace: (daemonId: string, namespace: string) => void;
   /** Pins a process to the top of the tree, or unpins it. */
@@ -139,6 +154,9 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
   });
   const processFilter = useProcessListFilter();
   const [sort, setSortState] = useState(() => parseProcessSort(readPreference(SORT_STORAGE_KEY)));
+  const [activity, setActivityState] = useState(() =>
+    parseActivityFilter(readPreference(ACTIVITY_STORAGE_KEY))
+  );
   const [collapsedIds, saveCollapsed] = useKeySetPreference(COLLAPSED_STORAGE_KEY);
   const [collapsedNamespaces, saveCollapsedNamespaces] = useKeySetPreference(
     COLLAPSED_NAMESPACES_STORAGE_KEY
@@ -158,6 +176,20 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
 
   const daemons = list.data?.daemons;
   const processes = list.data?.processes;
+  const selection = useMemo(
+    () => (routeDaemonId && routePmIds ? { daemonId: routeDaemonId, pmIds: routePmIds } : null),
+    [routeDaemonId, routePmIds]
+  );
+  const shown = useMemo(
+    () =>
+      applyActivityFilter({
+        daemons: daemons ?? [],
+        processes: processes ?? NO_PROCESSES,
+        activity,
+        selection,
+      }),
+    [daemons, processes, activity, selection]
+  );
 
   // A daemon's or namespace's own address selects it. A process keeps it selected
   // only when it belongs to it, so that closing the process comes back to it.
@@ -204,6 +236,17 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
     writePreference(SORT_STORAGE_KEY, formatProcessSort(next));
   }, []);
 
+  const setActivity = useCallback((next: IActivityFilter) => {
+    setActivityState(next);
+    writePreference(ACTIVITY_STORAGE_KEY, next);
+  }, []);
+
+  const { setSearch } = processFilter;
+  const clearFilters = useCallback(() => {
+    setSearch('');
+    setActivity('all');
+  }, [setActivity, setSearch]);
+
   const setDaemonOpen = useCallback(
     (daemonId: string, isOpen: boolean) => {
       const next = new Set(collapsedIds);
@@ -241,7 +284,7 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
     // Only a new selection opens them: the user can collapse them afterwards.
   }, [routeDaemonId, selectionKey, Boolean(processes)]);
 
-  const filtered = useFilteredProcesses(processes ?? NO_PROCESSES);
+  const filtered = useFilteredProcesses(shown.processes);
   const { highlight, error: filterError } = filtered;
   // Plain text of only spaces filters nothing; an expression that does not compile filters everything out.
   const isFiltering = Boolean(highlight || filterError);
@@ -255,42 +298,38 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
     () =>
       isFiltering
         ? findFilterMatches({
-            daemons: daemons ?? [],
-            processes: processes ?? NO_PROCESSES,
+            ...shown,
             matchingProcesses: filtered.processes,
             highlight,
           })
         : null,
-    [daemons, processes, filtered.processes, isFiltering, highlight]
+    [shown, filtered.processes, isFiltering, highlight]
   );
-  const listedProcesses = filterMatches?.processes ?? processes ?? NO_PROCESSES;
+  const listedProcesses = filterMatches?.processes ?? shown.processes;
   const rows = useMemo(
     () =>
       buildTreeRows({
-        daemons: daemons ?? [],
-        processes: processes ?? NO_PROCESSES,
+        ...shown,
         filterMatches,
         isDaemonOpen,
         isNamespaceOpen,
         isPinned,
         closedWhileFiltering,
-        selection:
-          routeDaemonId && routePmIds ? { daemonId: routeDaemonId, pmIds: routePmIds } : null,
+        selection,
         sort,
       }),
     [
-      daemons,
-      processes,
+      shown,
       filterMatches,
       isDaemonOpen,
       isNamespaceOpen,
       isPinned,
       closedWhileFiltering,
-      routeDaemonId,
-      routePmIds,
+      selection,
       sort,
     ]
   );
+  const filteredOutCount = (processes?.length ?? 0) - countListedProcesses(rows);
 
   const toggleClosedInFilter = useCallback(
     (key: string) => {
@@ -358,12 +397,17 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
     (): IProcessTree => ({
       data: list.data,
       rows,
+      processes: shown.processes,
       listedProcesses,
+      filteredOutCount,
+      clearFilters,
       highlight,
       filterError,
       sort,
       setSort,
       cycleSort: key => setSort(cycleProcessSort(sort, key)),
+      activity,
+      setActivity,
       toggleDaemon,
       toggleNamespace,
       togglePin,
@@ -382,11 +426,16 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
     [
       list.data,
       rows,
+      shown,
       listedProcesses,
+      filteredOutCount,
+      clearFilters,
       highlight,
       filterError,
       sort,
       setSort,
+      activity,
+      setActivity,
       toggleDaemon,
       toggleNamespace,
       togglePin,

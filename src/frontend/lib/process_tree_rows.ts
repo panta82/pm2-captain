@@ -237,6 +237,16 @@ export function buildTreeRows({
   return [...pinnedRows, ...daemonRows];
 }
 
+/** How many processes the tree lists, also those inside closed daemons and namespaces. */
+export function countListedProcesses(rows: ITreeRow[]): number {
+  return rows.reduce((count, row) => {
+    if (row.kind === 'daemon') {
+      return count + row.listed.length;
+    }
+    return row.kind === 'process' && row.placement === 'pinned' ? count + 1 : count;
+  }, 0);
+}
+
 export interface IProcessTotals {
   online: number;
   offline: number;

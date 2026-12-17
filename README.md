@@ -36,7 +36,7 @@ in a web UI.
 
 ### Features
 
-- Filterable process list, grouped by daemon and PM2 namespace
+- Sortable and filterable process list, grouped by daemon and PM2 namespace, with the option to hide stopped processes
 - Info, environment, and logs for each process
 - Multiple PM2 daemons, local and remote (via SSH)
 - Start/stop/restart multiple apps at once
@@ -119,6 +119,13 @@ Read [this guide](docs/service_setup.md) for details.
 Read [development.md](docs/development.md) for more details.
 
 ## Version history
+
+#### `2.11.0` (2026-12-18)
+
+- Replace the sort menu with a Sort and filter panel. Next to sorting, it can hide stopped processes or show only them. Changes apply as you click, Reset restores the defaults, and the button shows how many settings you changed.
+- Show how many processes the filters hide at the end of the list. Click it to show them all again.
+- Show the sort direction as a triangle.
+- Declutter the daemon and namespace title bars. To go back to all processes, press Esc or click the Captain logo.
 
 #### `2.10.1` (2026-12-09)
 

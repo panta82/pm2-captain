@@ -8,6 +8,7 @@ export const DESKTOP_PREFERENCE_KEYS = [
   'pm2-captain-collapsed-namespaces',
   'pm2-captain-pinned-processes',
   'pm2-captain-process-sort',
+  'pm2-captain-activity-filter',
   'pm2-captain-process-tab',
   'pm2-captain:process-sidebar-width',
   'pm2-captain-matrix-only-differences',
@@ -117,6 +118,8 @@ const DESKTOP_PREFERENCE_VALIDATORS: Record<IDesktopPreferenceKey, (value: strin
   'pm2-captain-collapsed-namespaces': value => isListOf(value, NAMESPACE_ROW_KEY_PATTERN),
   'pm2-captain-pinned-processes': value => isListOf(value, PROCESS_ROW_KEY_PATTERN),
   'pm2-captain-process-sort': value => value === '' || /^[a-z]{1,20}:(asc|desc)$/.test(value),
+  'pm2-captain-activity-filter': value =>
+    value === 'all' || value === 'active' || value === 'inactive',
   'pm2-captain-process-tab': value => value === 'info' || value === 'env' || value === 'logs',
   'pm2-captain:process-sidebar-width': value => /^\d{1,4}$/.test(value),
   'pm2-captain-matrix-only-differences': value => value === 'true' || value === 'false',

@@ -11,7 +11,6 @@ import {
 } from 'react';
 
 import { readPreference, writePreference } from '@/lib/preferences';
-import { useProcessListFilter } from '@/lib/process_list_filter';
 import { useProcessTree } from '@/lib/process_tree';
 import { trpc } from '@/lib/trpc';
 import { cn } from '@/lib/utils';
@@ -22,7 +21,7 @@ import { ProcessStack } from './process_stack';
 import { ProcessStatsHeader } from './process_stats';
 import { ProcessTree } from './process_tree';
 import { ShortcutHint } from './shortcut_hint';
-import { SortMenu } from './sort_menu';
+import { SortFilterMenu } from './sort_filter_menu';
 import { Button } from './ui';
 
 const SIDEBAR_WIDTH_KEY = 'pm2-captain:process-sidebar-width';
@@ -130,7 +129,7 @@ export function DaemonsButton({ isCompact = false }: { isCompact?: boolean }) {
 
 /** The window's top row on a narrow screen, where Captain has no column of its own. */
 export function NarrowHeader() {
-  const { data } = useProcessTree();
+  const { processes } = useProcessTree();
 
   return (
     <header
@@ -148,13 +147,13 @@ export function NarrowHeader() {
           <span className="text-cyan">Captain</span>
         </span>
       </Link>
-      <ProcessStack processes={data?.processes ?? []} className="ml-auto" />
+      <ProcessStack processes={processes} className="ml-auto" />
       <DaemonsButton isCompact />
     </header>
   );
 }
 
-/** The filter and the sort button, above the tree. */
+/** The text filter, and the sort and filter button, above the tree. */
 export function ProcessTreeTools({ className }: { className?: string }) {
   return (
     <div
@@ -162,17 +161,16 @@ export function ProcessTreeTools({ className }: { className?: string }) {
       className={cn('flex min-w-0 items-center gap-2', className)}
     >
       <ProcessFilterField className="flex-1" />
-      <SortMenu />
+      <SortFilterMenu />
     </div>
   );
 }
 
 /** A reason the list is empty, or a filter that cannot run. */
 export function ProcessListNotice({ className }: { className?: string }) {
-  const { data, rows, filterError } = useProcessTree();
-  const filter = useProcessListFilter();
+  const { rows, filteredOutCount, filterError } = useProcessTree();
   const notice =
-    filterError || (data && filter.search && !rows.length ? 'No processes match the filter.' : '');
+    filterError || (filteredOutCount && !rows.length ? 'No processes match the filter.' : '');
   if (!notice) {
     return null;
   }
@@ -200,7 +198,8 @@ function ProcessTreeArea({ isTable }: { isTable: boolean }) {
         isTable ? 'col-span-2 col-start-1' : 'col-start-1'
       )}
     >
-      <ProcessTreeTools className="absolute top-0 left-0 z-30 h-detail-toolbar w-(--sidebar-width) border-r border-b border-line bg-surface-control px-3" />
+      {/* With the panel open, its backdrop covers the resize handle too. */}
+      <ProcessTreeTools className="absolute top-0 left-0 z-30 has-[[role=dialog]]:z-50 h-detail-toolbar w-(--sidebar-width) border-r border-b border-line bg-surface-control px-3" />
       <div
         data-tree-scroller
         className={cn(

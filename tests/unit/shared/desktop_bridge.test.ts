@@ -46,6 +46,10 @@ const CASES: Record<IDesktopPreferenceKey, { valid: string[]; invalid: unknown[]
     valid: ['', 'cpu:desc', 'name:asc'],
     invalid: ['../../etc', 'cpu', 'cpu:up', `${'a'.repeat(21)}:asc`],
   },
+  'pm2-captain-activity-filter': {
+    valid: ['all', 'active', 'inactive'],
+    invalid: ['', 'stopped'],
+  },
   'pm2-captain-process-tab': {
     valid: ['info', 'env', 'logs'],
     invalid: ['', 'settings'],

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type ITreeRow,
   buildTreeRows,
+  countListedProcesses,
   findFilterMatches,
   sumProcesses,
 } from '../../../../src/frontend/lib/process_tree_rows';
@@ -275,6 +276,21 @@ describe('buildTreeRows', () => {
     it('leaves nothing when nothing matches', () => {
       expect(build({ filterMatches: matches([]) })).toEqual([]);
     });
+  });
+});
+
+describe('countListedProcesses', () => {
+  it('counts pinned processes, and those inside closed daemons, once each', () => {
+    const rows = build({
+      isPinned: item => item.daemonId === 'alpha' && item.pmId === 1,
+      isDaemonOpen: daemonId => daemonId !== 'alpha',
+    });
+    expect(countListedProcesses(rows)).toBe(3);
+  });
+
+  it('leaves out what the filter does not find', () => {
+    const filterMatches = { processes: [PROCESSES[2]], daemonIds: new Set<string>() };
+    expect(countListedProcesses(build({ filterMatches }))).toBe(1);
   });
 });
 

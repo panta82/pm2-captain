@@ -36,6 +36,7 @@ import type { IDaemonColor, IDaemonStatus, IProcessSummary } from '@shared/contr
 import { DaemonRetryButton, isDaemonConnecting } from './daemon_actions';
 import { useDaemonManager } from './daemon_manager';
 import { DaemonStatusIcon, daemonColorStyle } from './daemon_option';
+import { FilteredOutButton } from './filtered_out_button';
 import { Highlighted } from './highlighted';
 import { ProcessStack } from './process_stack';
 import {
@@ -818,6 +819,13 @@ export const ProcessTree = memo(function ProcessTree({
       <div role="treegrid" aria-label="Daemons and their processes" className="contents">
         {rows.map(renderRow)}
       </div>
+      <FilteredOutButton
+        className={cn(
+          'w-(--sidebar-width)',
+          isTable && 'sticky left-0 border-r border-r-line bg-surface-plane'
+        )}
+        onClick={focusTree}
+      />
       {/* The side menu's edge goes on past the last row. */}
       {isTable ? (
         <div className="sticky left-0 w-(--sidebar-width) flex-1 border-r border-line" />

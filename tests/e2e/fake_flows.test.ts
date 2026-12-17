@@ -93,10 +93,10 @@ test('selects and opens or closes a daemon with every click', async ({ page, fak
   await expect(page.getByRole('heading', { name: 'queue', exact: true })).toBeVisible();
   await processRow(page, 'queue').getByText('queue', { exact: true }).click();
   await expect(page).toHaveURL(stagingUrl);
-  await page.getByRole('button', { name: 'Close daemon' }).click();
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/:3215\/$/);
 
-  // Captain and Escape go back to everything as well.
+  // Captain goes back to everything as well.
   await staging.click();
   await captain.click();
   await expect(page).toHaveURL(/:3215\/$/);
@@ -471,7 +471,7 @@ test('waits for a daemon that is slow to connect', async ({ page, fake }) => {
   await expect(processRow(page, 'api')).toBeVisible();
 });
 
-test('sorts the side menu from its button, and shows what it sorts by', async ({ page, fake }) => {
+test('sorts the side menu from its panel, and shows what it sorts by', async ({ page, fake }) => {
   await fake.send(
     { type: 'process.set', daemon: 'local', process: 'api', cpu: 3 },
     { type: 'process.set', daemon: 'local', process: 'worker', cpu: 40 }
@@ -481,30 +481,26 @@ test('sorts the side menu from its button, and shows what it sorts by', async ({
     processRows(page)
       .getByRole('link')
       .evaluateAll(links => links.map(link => link.querySelector('span span')?.textContent));
-  const sortButton = page.getByRole('button', { name: /^Sort processes/ });
+  const sortButton = page.getByRole('button', { name: /^Sort and filter/ });
+  const panel = page.getByRole('dialog', { name: 'Sort and filter' });
   await expect(processRow(page, 'api')).toBeVisible();
 
   await sortButton.click();
-  await page.getByRole('menuitemradio', { name: 'Name', exact: true }).click();
+  await panel.getByRole('radio', { name: /^Name\b/ }).click();
   await expect.poll(names).toEqual(['api', 'mailer', 'scheduler', 'worker']);
-  await expect(sortButton).toHaveAccessibleName('Sort processes: Name, ascending');
-  // A choice closes the menu, and the keys are back on its button.
-  await expect(page.getByRole('menu')).toHaveCount(0);
-  await expect(sortButton).toBeFocused();
-  // The same item flips the order.
-  await sortButton.click();
-  await page.getByRole('menuitemradio', { name: 'Name', exact: true }).click();
+  await expect(sortButton).toHaveAccessibleName('Sort and filter: Name ascending');
+  // The panel stays open, and the same item flips the order.
+  await panel.getByRole('radio', { name: /^Name\b/ }).click();
   await expect.poll(names).toEqual(['worker', 'scheduler', 'mailer', 'api']);
-  // Escape closes it without changing anything.
-  await sortButton.click();
+  // Escape closes it without changing anything, and the keys are back on its button.
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
   await expect(sortButton).toBeFocused();
-  await expect(sortButton).toHaveAccessibleName('Sort processes: Name, descending');
+  await expect(sortButton).toHaveAccessibleName('Sort and filter: Name descending');
 
   // The headers change the same sort, and the third click ends it.
   await page.getByRole('button', { name: 'CPU', exact: true }).click();
-  await expect(sortButton).toHaveAccessibleName('Sort processes: CPU, descending');
+  await expect(sortButton).toHaveAccessibleName('Sort and filter: CPU descending');
   await expect.poll(async () => (await names())[0]).toBe('worker');
 
   // Next to a process, the order stays, and the value that explains it shows.
@@ -516,11 +512,99 @@ test('sorts the side menu from its button, and shows what it sorts by', async ({
 
   // It is remembered.
   await page.reload();
-  await expect(sortButton).toHaveAccessibleName('Sort processes: CPU, descending');
+  await expect(sortButton).toHaveAccessibleName('Sort and filter: CPU descending');
   await sortButton.click();
-  await page.getByRole('menuitemradio', { name: 'PM2 order' }).click();
+  await panel.getByRole('radio', { name: 'PM2 order' }).click();
   await expect.poll(names).toEqual(['api', 'worker', 'scheduler', 'mailer']);
   await expect(worker.getByRole('link')).not.toContainText('%');
+});
+
+test('hides inactive processes, and brings them back', async ({ page, fake }) => {
+  await fake.send({
+    type: 'world.reset',
+    scenario: {
+      daemons: [
+        {
+          key: 'local',
+          label: 'Local',
+          processes: [
+            { name: 'api' },
+            { name: 'mailer', status: 'errored' },
+            { name: 'next-web', namespace: 'next', status: 'stopped' },
+            { name: 'next-admin', namespace: 'next', status: 'stopped' },
+          ],
+        },
+        {
+          key: 'old',
+          pm2Home: '/srv/pm2-old',
+          label: 'Old box',
+          processes: [{ name: 'legacy', status: 'stopped' }],
+        },
+      ],
+    },
+  });
+  await page.goto(FAKE_LAUNCH_PATH);
+  const button = page.getByRole('button', { name: /^Sort and filter/ });
+  const panel = page.getByRole('dialog', { name: 'Sort and filter' });
+  const active = panel.getByRole('checkbox', { name: 'Active', exact: true });
+  const inactive = panel.getByRole('checkbox', { name: 'Inactive' });
+  const filteredOut = page.getByRole('button', { name: /filtered out/ });
+  const namespace = page.locator('[data-tree-namespace]');
+  const oldBox = page.getByRole('button', { name: 'Old box', exact: true });
+  await expect(processRows(page)).toHaveCount(5);
+  await expect(filteredOut).toHaveCount(0);
+
+  // The list changes behind the open panel. Empty namespaces and daemons go too,
+  // and a process that failed stays.
+  await button.click();
+  await inactive.click();
+  await expect(processRows(page)).toHaveCount(2);
+  await expect(processRow(page, 'mailer')).toBeVisible();
+  await expect(namespace).toHaveCount(0);
+  await expect(oldBox).toHaveCount(0);
+  await expect(filteredOut).toContainText('3 filtered out');
+  await expect(page.getByRole('heading', { name: '2 of 5 processes' })).toBeVisible();
+  await expect(button).toHaveAccessibleName('Sort and filter: inactive hidden');
+  await expect(active).toBeDisabled();
+
+  // Reset puts everything back, and leaves the keys in the panel.
+  await panel.getByRole('button', { name: 'Reset' }).click();
+  await expect(processRows(page)).toHaveCount(5);
+  await expect(button).toHaveAccessibleName('Sort and filter');
+  await expect(panel.getByRole('radio', { name: 'PM2 order' })).toBeFocused();
+  await inactive.click();
+  // A click outside only closes the panel, whatever is under it.
+  const start = processRow(page, 'mailer').getByRole('button', { name: 'Start' });
+  const startBox = (await start.boundingBox())!;
+  await page.mouse.click(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2);
+  await expect(panel).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await expect(start).toBeEnabled();
+  const [local] = (await fake.state()).daemons;
+  expect(local.processes.find(process => process.name === 'mailer')?.status).toBe('errored');
+
+  // It is remembered, and follows what the processes do.
+  await page.reload();
+  await expect(processRows(page)).toHaveCount(2);
+  await processRow(page, 'api').getByRole('button', { name: 'Stop' }).click();
+  await expect(processRow(page, 'api')).toHaveCount(0);
+  await expect(filteredOut).toContainText('4 filtered out');
+
+  // The open process stays listed when it stops.
+  await fake.send({ type: 'process.set', daemon: 'local', process: 'api', status: 'online' });
+  await processRow(page, 'api').getByText('api', { exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Stop' }).click();
+  await expect(page.getByText('App "api" was stopped').last()).toBeVisible();
+  await expect(processRow(page, 'api')).toBeVisible();
+
+  // One click clears the text filter as well.
+  const textFilter = page.getByPlaceholder('Filter…');
+  await textFilter.fill('mail');
+  await filteredOut.click();
+  await expect(textFilter).toHaveValue('');
+  await expect(processRows(page)).toHaveCount(5);
+  await expect(filteredOut).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Processes' })).toBeFocused();
 });
 
 test('keeps a daemon on the screen while the rows around it open and close', async ({
@@ -581,7 +665,7 @@ test('keeps a daemon on the screen while the rows around it open and close', asy
   await expect(page.getByRole('heading', { name: 'beta', exact: true })).toBeVisible();
   await expect(processRow(page, 'beta-0')).toHaveCount(0);
   await expectStill('beta', betaTop);
-  await page.getByRole('button', { name: 'Close daemon' }).click();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: /processes$/ })).toBeVisible();
   await expectStill('beta', betaTop);
   await page.getByRole('button', { name: 'Expand beta' }).click();

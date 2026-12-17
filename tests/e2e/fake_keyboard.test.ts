@@ -193,8 +193,8 @@ test('goes into the open process from the sidebar, and back with Escape', async 
   await page.keyboard.press('Escape');
   await expect(sidebar).toBeFocused();
 
-  // So do the sort button and the empty process filter in the sidebar.
-  await page.getByRole('button', { name: /^Sort processes/ }).focus();
+  // So do the sort and filter button and the empty process filter in the sidebar.
+  await page.getByRole('button', { name: /^Sort and filter/ }).focus();
   await page.keyboard.press('Escape');
   await expect(sidebar).toBeFocused();
   await processFilter(page).focus();
