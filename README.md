@@ -120,6 +120,11 @@ Read [development.md](docs/development.md) for more details.
 
 ## Version history
 
+#### `2.12.0` (2026-12-23)
+
+- To stop several processes at once, hold the Stop button for a second. It fills up as you hold it. This replaces the second click on "Really stop?".
+- Buttons with a count no longer move the ones next to them when the count appears or disappears.
+
 #### `2.11.0` (2026-12-18)
 
 - Replace the sort menu with a Sort and filter panel. Next to sorting, it can hide stopped processes or show only them. Changes apply as you click, Reset restores the defaults, and the button shows how many settings you changed.
