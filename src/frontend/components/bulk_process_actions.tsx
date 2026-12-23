@@ -1,18 +1,15 @@
 import { LoaderCircle, type LucideIcon, Play, RotateCw, Square } from 'lucide-react';
-import { useEffect, useState } from 'react';
 
 import { useBulkAction } from '@/lib/bulk_action';
 import { useShortcutAria } from '@/lib/keyboard_shortcuts';
-import { bulkActionTargets, stopConfirmationKey } from '@/lib/process_selection';
+import { bulkActionTargets, selectionKey } from '@/lib/process_selection';
 import { cn } from '@/lib/utils';
 
 import type { IProcessAction, IProcessSummary } from '@shared/contracts';
 
+import { HoldButton } from './hold_button';
 import { ShortcutHint } from './shortcut_hint';
 import { Button } from './ui';
-
-/** How long the Stop button waits for its confirming second click. */
-const STOP_CONFIRM_MS = 3_000;
 
 /** Start, Restart and Stop for a selection. Each button counts the processes it will act on. */
 export function BulkProcessActions({
@@ -30,28 +27,15 @@ export function BulkProcessActions({
   const restartCount = bulkActionTargets('restart', processes).length;
   const stopTargets = bulkActionTargets('stop', processes);
   const stopCount = stopTargets.length;
-  // The confirmation is for exactly the processes it was asked for. A changed
-  // selection, or a process that stopped meanwhile, takes a new first click.
-  const stopKey = stopConfirmationKey(stopTargets);
-  const [armedStopKey, setArmedStopKey] = useState<string | null>(null);
-  const isStopArmed = armedStopKey === stopKey;
-
-  useEffect(() => {
-    if (armedStopKey === null) {
-      return;
-    }
-    // Going back to the same processes later does not bring the confirmation back.
-    if (armedStopKey !== stopKey) {
-      setArmedStopKey(null);
-      return;
-    }
-    const timer = window.setTimeout(() => setArmedStopKey(null), STOP_CONFIRM_MS);
-    return () => window.clearTimeout(timer);
-  }, [armedStopKey, stopKey]);
-
-  const isCaptainSkipped = restartCount > stopCount;
+  const stopTitle =
+    restartCount > stopCount ? 'Captain is skipped: it cannot stop itself' : undefined;
   const iconClass = compact ? 'size-3.5' : 'size-4';
   const sizeClass = cn('whitespace-nowrap', compact && 'h-8 gap-1.5 px-2.5 text-xs');
+
+  // One digit always has its place, so the buttons keep their size as counts change.
+  const countLabel = (count: number) => (
+    <span className="min-w-[1ch] font-mono font-medium tabular-nums">{count || null}</span>
+  );
 
   const actionButton = (
     action: IProcessAction,
@@ -76,7 +60,7 @@ export function BulkProcessActions({
         <Icon className={iconClass} />
       )}
       {label}
-      {count ? <span className="font-mono font-medium tabular-nums">{count}</span> : null}
+      {countLabel(count)}
       {action === 'restart' ? (
         <ShortcutHint action="process.restart" className="-top-2.5 -right-2" />
       ) : null}
@@ -87,46 +71,23 @@ export function BulkProcessActions({
     <div data-component="BulkProcessActions" className="flex items-center gap-2 font-sans">
       {actionButton('start', 'Start', Play, startCount, restartCount ? 'secondary' : 'primary')}
       {actionButton('restart', 'Restart', RotateCw, restartCount, 'primary')}
-      {isStopArmed && stopCount > 1 && bulkAction.runningAction === null ? (
-        <Button
-          variant="danger"
-          className={sizeClass}
-          disabled={!daemonAvailable}
-          onClick={() => {
-            setArmedStopKey(null);
-            bulkAction.run('stop', processes);
-          }}
-        >
-          <Square className={iconClass} />
-          Really stop {stopCount}?
-        </Button>
-      ) : stopCount > 1 ? (
-        // Stopping several processes at once takes a second click.
-        <Button
+      {stopCount > 1 ? (
+        <HoldButton
+          // A hold is for the processes it started on. A changed selection, or a
+          // process that stopped meanwhile, takes a new one.
+          key={selectionKey(stopTargets)}
           className={sizeClass}
           disabled={!daemonAvailable || bulkAction.runningAction !== null}
-          title={
-            !daemonAvailable
-              ? 'Daemon is not connected'
-              : isCaptainSkipped
-                ? 'Captain is skipped: it cannot stop itself'
-                : undefined
-          }
-          onClick={() => setArmedStopKey(stopKey)}
+          title={!daemonAvailable ? 'Daemon is not connected' : stopTitle}
+          hint="Hold to stop"
+          onHold={() => bulkAction.run('stop', processes)}
         >
           <Square className={iconClass} />
           Stop
-          <span className="font-mono font-medium tabular-nums">{stopCount}</span>
-        </Button>
+          {countLabel(stopCount)}
+        </HoldButton>
       ) : (
-        actionButton(
-          'stop',
-          'Stop',
-          Square,
-          stopCount,
-          'secondary',
-          isCaptainSkipped ? 'Captain is skipped: it cannot stop itself' : undefined
-        )
+        actionButton('stop', 'Stop', Square, stopCount, 'secondary', stopTitle)
       )}
     </div>
   );

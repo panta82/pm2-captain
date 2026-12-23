@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,11 +25,13 @@ vi.mock('../../../../src/frontend/lib/trpc', () => ({
 
 const { BulkProcessActions } =
   await import('../../../../src/frontend/components/bulk_process_actions');
+const { HOLD_MS } = await import('../../../../src/frontend/components/hold_button');
 const { ProcessActions } = await import('../../../../src/frontend/components/process_actions');
 const { useConnectionReplaced } = await import('../../../../src/frontend/lib/daemon_connection');
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   mocked.run.mockClear();
   mocked.mutate.mockClear();
 });
@@ -61,20 +63,22 @@ function processes(connectionId: string, status: IProcessSummary['status'] = 'on
 }
 
 describe('a daemon moved to another location', () => {
-  it('drops an armed bulk stop, even when the processes look the same', () => {
+  it('drops a bulk stop being held, even when the processes look the same', () => {
+    vi.useFakeTimers();
+    const stopButton = () => screen.getByRole('button', { name: /^Stop/ });
     const view = render(
       createElement(BulkProcessActions, { processes: processes(OLD_CONNECTION) })
     );
-    fireEvent.click(screen.getByRole('button', { name: /^Stop/ }));
-    expect(screen.getByRole('button', { name: 'Really stop 3?' })).toBeTruthy();
+    fireEvent.pointerDown(stopButton(), { button: 0 });
+    act(() => vi.advanceTimersByTime(HOLD_MS / 2));
 
     view.rerender(createElement(BulkProcessActions, { processes: processes(NEW_CONNECTION) }));
-
-    expect(screen.queryByRole('button', { name: 'Really stop 3?' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^Stop/ }));
+    act(() => vi.advanceTimersByTime(HOLD_MS));
     expect(mocked.run).not.toHaveBeenCalled();
-    // A new confirmation acts on the new connection's processes.
-    fireEvent.click(screen.getByRole('button', { name: 'Really stop 3?' }));
+
+    // A new hold acts on the new connection's processes.
+    fireEvent.pointerDown(stopButton(), { button: 0 });
+    act(() => vi.advanceTimersByTime(HOLD_MS));
     expect(mocked.run).toHaveBeenCalledWith('stop', processes(NEW_CONNECTION));
   });
 

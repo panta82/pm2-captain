@@ -145,10 +145,11 @@ export function SortFilterMenu() {
         aria-label={label}
         title={label}
         className={cn(
-          'flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line font-mono text-xs font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan',
+          // The same size with and without the count, which is one digit at most.
+          'flex size-9 items-center justify-center gap-1 rounded-lg border border-line font-mono text-xs font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan',
           changes.length
-            ? 'bg-key-pressed px-2.5 text-key-pressed-ink shadow-[inset_0_2px_4px_rgb(0_0_0_/_0.42)] hover:bg-key'
-            : 'w-9 bg-key text-control-muted shadow-[0_2px_0_var(--color-key-edge),inset_0_1px_0_rgb(255_255_255_/_0.06)] hover:bg-key-hover hover:text-white',
+            ? 'bg-key-pressed text-key-pressed-ink shadow-[inset_0_2px_4px_rgb(0_0_0_/_0.42)] hover:bg-key'
+            : 'bg-key text-control-muted shadow-[0_2px_0_var(--color-key-edge),inset_0_1px_0_rgb(255_255_255_/_0.06)] hover:bg-key-hover hover:text-white',
           isOpen && 'relative z-50'
         )}
         onClick={() => setIsOpen(current => !current)}

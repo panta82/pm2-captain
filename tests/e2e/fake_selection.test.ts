@@ -111,20 +111,32 @@ test('acts on a whole selection, and leaves Captain running', async ({ page, fak
     'Captain is skipped: it cannot stop itself'
   );
 
-  // Stopping several processes takes a second click.
+  // Stopping several processes takes a hold. A click only says so, and moves nothing.
+  const hint = actions.getByRole('tooltip');
+  await expect(hint).toBeHidden();
+  const boxes = () =>
+    Promise.all([/^Start/, /^Restart/, /^Stop/].map(name => button(name).boundingBox()));
+  const initialBoxes = await boxes();
   await button('Stop 3').click();
+  await expect(hint).toHaveText('Hold to stop');
+  await expect(hint).toBeVisible();
+  expect(await boxes()).toEqual(initialBoxes);
+  await expect(hint).toBeHidden();
   expect(
     (await fake.state()).daemons[0].processes.every(process => process.status !== 'stopping')
   ).toBe(true);
-  // The confirmation is for the processes it was asked for, not for a changed selection.
-  await page.getByRole('checkbox', { name: 'Select billing' }).click();
-  await expect(button('Stop 2')).toBeVisible();
-  await page.getByRole('checkbox', { name: 'Select billing' }).click();
-  await button('Stop 3').click();
-  await button('Really stop 3?').click();
+  await button('Stop 3').hover();
+  await page.mouse.down();
   await expect(matrixRow(page, 'status').getByText('stopping…')).toHaveCount(3);
+  await page.mouse.up();
   await expect(button(/^Start/)).toBeDisabled();
+  // The counts change, and Stop loses its own. The buttons keep their places.
+  expect(await boxes()).toEqual(initialBoxes);
   await expect(page.getByText('3 processes were stopped')).toBeVisible();
+  await expect(button('Start 4')).toBeEnabled();
+  await expect(button('Restart 1')).toBeEnabled();
+  await expect(button('Stop')).toBeDisabled();
+  expect(await boxes()).toEqual(initialBoxes);
 
   const statuses = async () =>
     Object.fromEntries(
