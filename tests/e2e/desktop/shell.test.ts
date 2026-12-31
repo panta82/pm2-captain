@@ -56,6 +56,28 @@ async function launch(): Promise<ILaunched> {
   const page = await app.firstWindow();
   await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\//, { timeout: 30_000 });
   await expect(page.getByText('api', { exact: true }).first()).toBeVisible();
+  // Wait for `ready-to-show` -> `window.show()` and focus the renderer so early
+  // keyboard shortcuts do not race with initial X11/Xvfb window mapping.
+  await expect
+    .poll(() =>
+      app.evaluate(({ BrowserWindow }) => {
+        const window = BrowserWindow.getAllWindows().find(candidate =>
+          candidate.webContents.getURL().startsWith('http://127.0.0.1:')
+        );
+        if (!window?.isVisible()) {
+          return false;
+        }
+        window.webContents.focus();
+        return true;
+      })
+    )
+    .toBe(true);
+  await page.evaluate(
+    () =>
+      new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      )
+  );
   return { app, page, origin: new URL(page.url()).origin };
 }
 

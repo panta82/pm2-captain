@@ -3,6 +3,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -126,7 +127,8 @@ export function KeyboardShortcutsProvider({ children }: { children: ReactNode })
     }
   }, [error, path]);
 
-  useEffect(() => {
+  // Attach synchronously on commit so shortcuts work before the first paint finishes.
+  useLayoutEffect(() => {
     const run = (actionId: IKeyboardActionId): boolean => {
       switch (actionId) {
         case 'find':

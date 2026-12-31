@@ -120,7 +120,7 @@ Read [development.md](docs/development.md) for more details.
 
 ## Version history
 
-#### `2.13.0` (2026-12-31)
+#### `2.13.1` (2026-12-31)
 
 - Text search now overrides the permanent activity filter so hidden processes and daemons still show up in search results.
 - Rows that would be hidden by the permanent filter appear dimmed during search, while the Sort and filter button keeps its customization badge and remains editable.
