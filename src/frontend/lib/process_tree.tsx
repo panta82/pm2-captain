@@ -99,14 +99,16 @@ function useKeySetPreference(
 export interface IProcessTree {
   data: IProcessListResult | undefined;
   rows: ITreeRow[];
-  /** All processes but those the activity filter hides, whatever the text filter finds. */
+  /** All processes currently in scope after the activity filter, before text matching. */
   processes: IProcessSummary[];
   /** All processes the filters list, also those inside closed daemons. */
   listedProcesses: IProcessSummary[];
-  /** How many processes the text filter and the activity filter keep out of the tree. */
+  /** How many processes the permanent activity filter hides. Zero while searching. */
   filteredOutCount: number;
-  /** Clears both filters. */
-  clearFilters: () => void;
+  /** Clears only the permanent activity filter, leaving the text search untouched. */
+  clearActivityFilter: () => void;
+  /** Whether a text search is active and overriding the activity filter. */
+  isTextFiltering: boolean;
   highlight: RegExp | null;
   filterError: string;
   sort: IProcessSort | null;
@@ -180,15 +182,20 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
     () => (routeDaemonId && routePmIds ? { daemonId: routeDaemonId, pmIds: routePmIds } : null),
     [routeDaemonId, routePmIds]
   );
+  const filtered = useFilteredProcesses(processes ?? NO_PROCESSES);
+  const { highlight, error: filterError } = filtered;
+  // Plain text of only spaces filters nothing; an expression that does not compile filters everything out.
+  const isFiltering = Boolean(highlight || filterError);
   const shown = useMemo(
     () =>
       applyActivityFilter({
-        daemons: daemons ?? [],
+        daemons: daemons ?? NO_DAEMONS,
         processes: processes ?? NO_PROCESSES,
-        activity,
+        // A text search overrides the activity filter so hidden processes can still be found.
+        activity: isFiltering ? 'all' : activity,
         selection,
       }),
-    [daemons, processes, activity, selection]
+    [daemons, processes, activity, isFiltering, selection]
   );
 
   // A daemon's or namespace's own address selects it. A process keeps it selected
@@ -241,11 +248,9 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
     writePreference(ACTIVITY_STORAGE_KEY, next);
   }, []);
 
-  const { setSearch } = processFilter;
-  const clearFilters = useCallback(() => {
-    setSearch('');
+  const clearActivityFilter = useCallback(() => {
     setActivity('all');
-  }, [setActivity, setSearch]);
+  }, [setActivity]);
 
   const setDaemonOpen = useCallback(
     (daemonId: string, isOpen: boolean) => {
@@ -284,10 +289,6 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
     // Only a new selection opens them: the user can collapse them afterwards.
   }, [routeDaemonId, selectionKey, Boolean(processes)]);
 
-  const filtered = useFilteredProcesses(shown.processes);
-  const { highlight, error: filterError } = filtered;
-  // Plain text of only spaces filters nothing; an expression that does not compile filters everything out.
-  const isFiltering = Boolean(highlight || filterError);
   // Another filter text starts over, also when an earlier one is typed again.
   const closedWhileFiltering =
     closedInFilter.search === processFilter.search ? closedInFilter.keys : NO_KEYS;
@@ -329,7 +330,7 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
       sort,
     ]
   );
-  const filteredOutCount = (processes?.length ?? 0) - countListedProcesses(rows);
+  const filteredOutCount = isFiltering ? 0 : (processes?.length ?? 0) - countListedProcesses(rows);
 
   const toggleClosedInFilter = useCallback(
     (key: string) => {
@@ -400,7 +401,8 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
       processes: shown.processes,
       listedProcesses,
       filteredOutCount,
-      clearFilters,
+      clearActivityFilter,
+      isTextFiltering: isFiltering,
       highlight,
       filterError,
       sort,
@@ -429,7 +431,8 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
       shown,
       listedProcesses,
       filteredOutCount,
-      clearFilters,
+      clearActivityFilter,
+      isFiltering,
       highlight,
       filterError,
       sort,
@@ -450,6 +453,7 @@ export function ProcessTreeProvider({ children }: { children: ReactNode }) {
   return <ProcessTreeContext.Provider value={value}>{children}</ProcessTreeContext.Provider>;
 }
 
+const NO_DAEMONS: IProcessListResult['daemons'] = [];
 const NO_PROCESSES: IProcessListResult['processes'] = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
 const NO_FOCUS = { daemonId: null, namespace: null };

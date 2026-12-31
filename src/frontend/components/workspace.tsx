@@ -168,9 +168,9 @@ export function ProcessTreeTools({ className }: { className?: string }) {
 
 /** A reason the list is empty, or a filter that cannot run. */
 export function ProcessListNotice({ className }: { className?: string }) {
-  const { rows, filteredOutCount, filterError } = useProcessTree();
-  const notice =
-    filterError || (filteredOutCount && !rows.length ? 'No processes match the filter.' : '');
+  const { data, rows, filteredOutCount, filterError, isTextFiltering } = useProcessTree();
+  const hasHidden = filteredOutCount > 0 || (isTextFiltering && Boolean(data?.processes.length));
+  const notice = filterError || (hasHidden && !rows.length ? 'No processes match the filter.' : '');
   if (!notice) {
     return null;
   }

@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { ChevronRight, Eye, Plus, RotateCw, Server, Settings2 } from 'lucide-react';
 import { useEffect } from 'react';
 
+import { matchesActivityFilter } from '@/lib/activity_filter';
 import { useProcessListFilter } from '@/lib/process_list_filter';
 import { daemonLink, processLink } from '@/lib/process_route';
 import { useProcessTree } from '@/lib/process_tree';
@@ -163,18 +164,27 @@ function ProcessCard({
   color,
   highlight,
   isDaemonAvailable,
+  isFilteredOut,
 }: {
   process: IProcessSummary;
   color: IDaemonSummary['color'];
   highlight: RegExp | null;
   isDaemonAvailable: boolean;
+  isFilteredOut: boolean;
 }) {
   const navigate = useNavigate();
   const open = () => navigate(processLink(process.daemonId, [process.pmId]));
 
   return (
-    <article data-component="ProcessCard" className="rounded-xl border border-line bg-panel p-4">
-      <button className="block w-full text-left" onClick={open}>
+    <article
+      data-component="ProcessCard"
+      data-activity-hidden={isFilteredOut || undefined}
+      className="rounded-xl border border-line bg-panel p-4"
+    >
+      <button
+        className={cn('block w-full text-left', isFilteredOut && 'opacity-55')}
+        onClick={open}
+      >
         <div className="flex items-center justify-between gap-3">
           <span
             className="min-w-0 truncate font-semibold text-white"
@@ -224,7 +234,7 @@ function ProcessCard({
 
 /** A narrow screen has no room for the tree beside anything: it is the page, as cards. */
 function ProcessCards() {
-  const { rows, highlight, toggleDaemon, toggleNamespace } = useProcessTree();
+  const { rows, highlight, activity, toggleDaemon, toggleNamespace } = useProcessTree();
 
   return (
     <main data-component="ProcessCards" className="min-h-0 flex-1 overflow-auto">
@@ -237,7 +247,13 @@ function ProcessCards() {
               key={row.key}
               type="button"
               aria-expanded={row.isOpen}
-              className="flex min-w-0 items-center gap-2 px-1 pt-1 text-left font-mono text-xs font-semibold"
+              className={cn(
+                'flex min-w-0 items-center gap-2 px-1 pt-1 text-left font-mono text-xs font-semibold',
+                row.daemon.status === 'online' &&
+                  row.processes.length > 0 &&
+                  row.processes.every(process => !matchesActivityFilter(process, activity)) &&
+                  'opacity-55'
+              )}
               onClick={() => toggleDaemon(row.daemon.daemonId)}
             >
               <ChevronRight
@@ -257,7 +273,12 @@ function ProcessCards() {
               key={row.key}
               type="button"
               aria-expanded={row.isOpen}
-              className="flex min-w-0 items-center gap-2 pt-1 pl-6 text-left font-mono text-xs text-muted"
+              className={cn(
+                'flex min-w-0 items-center gap-2 pt-1 pl-6 text-left font-mono text-xs text-muted',
+                row.processes.length > 0 &&
+                  row.processes.every(process => !matchesActivityFilter(process, activity)) &&
+                  'opacity-55'
+              )}
               onClick={() => toggleNamespace(row.daemon.daemonId, row.namespace)}
             >
               <ChevronRight className={cn('size-3.5 shrink-0', row.isOpen && 'rotate-90')} />
@@ -271,6 +292,7 @@ function ProcessCards() {
               color={row.daemon.color}
               highlight={highlight}
               isDaemonAvailable={row.daemon.status === 'online'}
+              isFilteredOut={!matchesActivityFilter(row.process, activity)}
             />
           )
         )}

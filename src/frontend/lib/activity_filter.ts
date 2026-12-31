@@ -13,6 +13,14 @@ function isInactive(process: IProcessSummary): boolean {
   return process.status === 'stopped';
 }
 
+/** Whether a process passes the permanent activity filter on its own. */
+export function matchesActivityFilter(
+  process: IProcessSummary,
+  activity: IActivityFilter
+): boolean {
+  return activity === 'all' || isInactive(process) === (activity === 'inactive');
+}
+
 /**
  * Takes out the processes the filter hides, as if the daemons did not have them.
  * The selected ones stay: they are what the open page acts on. A daemon goes too
@@ -34,7 +42,7 @@ export function applyActivityFilter({
   }
   const kept = processes.filter(
     process =>
-      isInactive(process) === (activity === 'inactive') ||
+      matchesActivityFilter(process, activity) ||
       (selection?.daemonId === process.daemonId && selection.pmIds.includes(process.pmId))
   );
   const idsWithProcesses = new Set(processes.map(process => process.daemonId));

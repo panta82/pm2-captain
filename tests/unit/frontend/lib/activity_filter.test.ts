@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type IActivityFilter,
   applyActivityFilter,
+  matchesActivityFilter,
   parseActivityFilter,
 } from '../../../../src/frontend/lib/activity_filter';
 import type {
@@ -70,6 +71,21 @@ describe('applyActivityFilter', () => {
       { daemonId: 'beta', pmIds: [0] }
     );
     expect(shown).toEqual({ daemons: ['beta'], processes: ['beta:0'] });
+  });
+});
+
+describe('matchesActivityFilter', () => {
+  it('matches active, inactive, and all processes independently of selection', () => {
+    const online = process('alpha', 0, 'online');
+    const errored = process('alpha', 1, 'errored');
+    const stopped = process('alpha', 2, 'stopped');
+    expect(matchesActivityFilter(online, 'all')).toBe(true);
+    expect(matchesActivityFilter(stopped, 'all')).toBe(true);
+    expect(matchesActivityFilter(online, 'active')).toBe(true);
+    expect(matchesActivityFilter(errored, 'active')).toBe(true);
+    expect(matchesActivityFilter(stopped, 'active')).toBe(false);
+    expect(matchesActivityFilter(online, 'inactive')).toBe(false);
+    expect(matchesActivityFilter(stopped, 'inactive')).toBe(true);
   });
 });
 

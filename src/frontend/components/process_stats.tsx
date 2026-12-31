@@ -110,12 +110,14 @@ export const ProcessStatCells = memo(function ProcessStatCells({
   process,
   highlight,
   isDaemonAvailable,
+  isFilteredOut = false,
 }: {
   process: IProcessSummary;
   highlight: RegExp | null;
   isDaemonAvailable: boolean;
+  isFilteredOut?: boolean;
 }) {
-  const faded = isDaemonAvailable ? undefined : 'opacity-55';
+  const faded = !isDaemonAvailable || isFilteredOut ? 'opacity-55' : undefined;
 
   return (
     <div

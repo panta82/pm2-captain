@@ -597,14 +597,106 @@ test('hides inactive processes, and brings them back', async ({ page, fake }) =>
   await expect(page.getByText('App "api" was stopped').last()).toBeVisible();
   await expect(processRow(page, 'api')).toBeVisible();
 
-  // One click clears the text filter as well.
-  const textFilter = page.getByPlaceholder('Filter…');
-  await textFilter.fill('mail');
+  // Clicking Show all clears the permanent filter and restores all processes.
   await filteredOut.click();
-  await expect(textFilter).toHaveValue('');
   await expect(processRows(page)).toHaveCount(5);
   await expect(filteredOut).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Processes' })).toBeFocused();
+});
+
+test('search overrides the permanent filter independently and dims hidden rows', async ({
+  page,
+  fake,
+}) => {
+  await fake.send({
+    type: 'world.reset',
+    scenario: {
+      daemons: [
+        {
+          key: 'local',
+          label: 'Local',
+          processes: [
+            { name: 'api-backend' },
+            { name: 'worker-backend', namespace: 'next', status: 'stopped' },
+            { name: 'mailer', status: 'stopped' },
+          ],
+        },
+        {
+          key: 'old',
+          pm2Home: '/srv/pm2-old',
+          label: 'Old box',
+          processes: [{ name: 'legacy-backend', status: 'stopped' }],
+        },
+      ],
+    },
+  });
+  await page.goto(FAKE_LAUNCH_PATH);
+  const button = page.getByRole('button', { name: /^Sort and filter/ });
+  const panel = page.getByRole('dialog', { name: 'Sort and filter' });
+  const inactive = panel.getByRole('checkbox', { name: 'Inactive' });
+  const filteredOut = page.getByRole('button', { name: /filtered out/ });
+  const textFilter = page.getByPlaceholder('Filter…');
+  const oldBox = page.getByRole('button', { name: 'Old box', exact: true });
+  const nextNamespace = page.locator('[data-tree-namespace]');
+
+  // Hide inactive processes and enable a sort so the customizations badge shows 2.
+  await button.click();
+  await panel.getByRole('radio', { name: /^Name\b/ }).click();
+  await inactive.click();
+  await page.keyboard.press('Escape');
+  await expect(button).toHaveText('2');
+  await expect(button).toHaveAccessibleName('Sort and filter: Name ascending, inactive hidden');
+  await expect(processRows(page)).toHaveCount(1);
+  await expect(oldBox).toHaveCount(0);
+  await expect(filteredOut).toContainText('3 filtered out');
+
+  // Whitespace alone does not search, so inactive processes stay hidden.
+  await textFilter.fill('   ');
+  await expect(processRows(page)).toHaveCount(1);
+  await expect(filteredOut).toContainText('3 filtered out');
+
+  // Searching restores all matching rows, keeps the customizations badge, hides
+  // the bottom filtered-out button, and marks permanently filtered-out rows dimmed.
+  await textFilter.fill('backend');
+  await expect(processRows(page)).toHaveCount(3);
+  await expect(processRow(page, 'api-backend')).toBeVisible();
+  await expect(processRow(page, 'api-backend')).not.toHaveAttribute('data-activity-hidden');
+  await expect(processRow(page, 'worker-backend')).toBeVisible();
+  await expect(processRow(page, 'worker-backend')).toHaveAttribute('data-activity-hidden', 'true');
+  await expect(nextNamespace).toHaveAttribute('data-activity-hidden', 'true');
+  await expect(processRow(page, 'legacy-backend')).toBeVisible();
+  await expect(processRow(page, 'legacy-backend')).toHaveAttribute('data-activity-hidden', 'true');
+  await expect(oldBox).toBeVisible();
+  await expect(oldBox.locator('xpath=ancestor::*[@data-tree-daemon]')).toHaveAttribute(
+    'data-activity-hidden',
+    'true'
+  );
+  await expect(button).toHaveText('2');
+  await expect(button).toHaveAccessibleName('Sort and filter: Name ascending, inactive hidden');
+  await expect(filteredOut).toHaveCount(0);
+
+  // Toggling the permanent filter while searching updates the dimming and badge immediately.
+  await button.click();
+  await inactive.click();
+  await expect(processRow(page, 'worker-backend')).not.toHaveAttribute('data-activity-hidden');
+  await expect(button).toHaveText('1');
+  await inactive.click();
+  await expect(processRow(page, 'worker-backend')).toHaveAttribute('data-activity-hidden', 'true');
+  await expect(button).toHaveText('2');
+  await page.keyboard.press('Escape');
+
+  // A search with no matches shows the empty notice without the filtered-out button.
+  await textFilter.fill('no-such-process');
+  await expect(page.getByText('No processes match the filter.')).toBeVisible();
+  await expect(filteredOut).toHaveCount(0);
+
+  // Clearing the search restores the permanent filter and its bottom footer.
+  await textFilter.fill('');
+  await expect(processRows(page)).toHaveCount(1);
+  await expect(processRow(page, 'api-backend')).toBeVisible();
+  await expect(oldBox).toHaveCount(0);
+  await expect(button).toHaveText('2');
+  await expect(filteredOut).toContainText('3 filtered out');
 });
 
 test('keeps a daemon on the screen while the rows around it open and close', async ({

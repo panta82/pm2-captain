@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react';
 
+import { matchesActivityFilter } from '@/lib/activity_filter';
 import { focusProcessList, focusProcessPane, useShortcutHandler } from '@/lib/keyboard_shortcuts';
 import { useProcessListFilter } from '@/lib/process_list_filter';
 import { daemonLink, getProcessTab, namespaceLink, processLink } from '@/lib/process_route';
@@ -100,6 +101,7 @@ export const ProcessTree = memo(function ProcessTree({
     rows,
     highlight,
     sort,
+    activity,
     toggleDaemon,
     toggleNamespace,
     togglePin,
@@ -724,6 +726,10 @@ export const ProcessTree = memo(function ProcessTree({
     if (row.kind === 'daemon') {
       const { daemon } = row;
       const totals = sumProcesses(row.processes);
+      const isFilteredOut =
+        daemon.status === 'online' &&
+        row.processes.length > 0 &&
+        row.processes.every(process => !matchesActivityFilter(process, activity));
       return (
         <DaemonRow
           key={row.key}
@@ -743,6 +749,7 @@ export const ProcessTree = memo(function ProcessTree({
           holdsSelection={holdsSelection(row)}
           checkState={row.listed.length ? checkStateOf(row) : null}
           isCursor={activeKey === row.key}
+          isFilteredOut={isFilteredOut}
           highlight={highlight}
           isTable={isTable}
         />
@@ -750,12 +757,16 @@ export const ProcessTree = memo(function ProcessTree({
     }
     if (row.kind === 'namespace') {
       const totals = sumProcesses(row.processes);
+      const isFilteredOut =
+        row.processes.length > 0 &&
+        row.processes.every(process => !matchesActivityFilter(process, activity));
       return (
         <NamespaceRow
           key={row.key}
           rowKey={row.key}
           namespace={row.namespace}
           isDaemonAvailable={row.daemon.status === 'online'}
+          isFilteredOut={isFilteredOut}
           processes={row.processes}
           restarts={totals.restarts}
           cpu={totals.cpu}
@@ -780,6 +791,7 @@ export const ProcessTree = memo(function ProcessTree({
         placement={row.placement}
         color={daemon.color}
         isDaemonAvailable={daemon.status === 'online'}
+        isFilteredOut={!matchesActivityFilter(process, activity)}
         isSelected={isSelected}
         isOnlySelected={isSelected && !isMulti}
         isPicked={picked?.daemonId === daemon.daemonId && picked.pmIds.includes(process.pmId)}
@@ -840,6 +852,7 @@ const ProcessRow = memo(function ProcessRow({
   placement,
   color,
   isDaemonAvailable,
+  isFilteredOut,
   isSelected,
   isOnlySelected,
   isPicked,
@@ -855,6 +868,7 @@ const ProcessRow = memo(function ProcessRow({
   placement: IProcessPlacement;
   color: IDaemonColor | null;
   isDaemonAvailable: boolean;
+  isFilteredOut: boolean;
   isSelected: boolean;
   isOnlySelected: boolean;
   isPicked: boolean;
@@ -869,6 +883,7 @@ const ProcessRow = memo(function ProcessRow({
   const isChecked = isSelected || isPicked;
   const isPinned = placement === 'pinned';
   const isGrouped = placement === 'namespace';
+  const isFaded = !isDaemonAvailable || isFilteredOut;
 
   return (
     <div
@@ -877,6 +892,7 @@ const ProcessRow = memo(function ProcessRow({
       data-tree-process
       data-pinned={isPinned || undefined}
       data-cursor={isCursor || undefined}
+      data-activity-hidden={isFilteredOut || undefined}
       role="row"
       aria-level={TREE_LEVELS[placement]}
       aria-selected={isSelected}
@@ -908,13 +924,10 @@ const ProcessRow = memo(function ProcessRow({
             isGrouped && (isSelected ? 'after:bg-white/15' : 'after:bg-line')
           )}
         >
-          <ProcessStatusDot
-            status={process.status}
-            className={cn(!isDaemonAvailable && 'opacity-55')}
-          />
+          <ProcessStatusDot status={process.status} className={cn(isFaded && 'opacity-55')} />
           <span className="flex min-w-0 flex-1 items-center gap-1.5">
             <span
-              className={cn('truncate font-semibold', !isDaemonAvailable && 'opacity-55')}
+              className={cn('truncate font-semibold', isFaded && 'opacity-55')}
               style={daemonColorStyle(color)}
             >
               <Highlighted text={process.name} regex={highlight} />
@@ -924,7 +937,7 @@ const ProcessRow = memo(function ProcessRow({
                 src="/pm2-captain-logo-on-dark.png"
                 alt="Captain"
                 title="This is Captain"
-                className="size-3.5 shrink-0 object-contain"
+                className={cn('size-3.5 shrink-0 object-contain', isFaded && 'opacity-55')}
               />
             ) : null}
           </span>
@@ -941,7 +954,7 @@ const ProcessRow = memo(function ProcessRow({
                       : sortKey === 'restarts' && process.restarts > 10
                         ? 'text-warning'
                         : 'text-muted',
-                !isDaemonAvailable && 'opacity-55'
+                isFaded && 'opacity-55'
               )}
             >
               {sortValue}
@@ -976,6 +989,7 @@ const ProcessRow = memo(function ProcessRow({
           process={process}
           highlight={highlight}
           isDaemonAvailable={isDaemonAvailable}
+          isFilteredOut={isFilteredOut}
         />
       ) : null}
     </div>
@@ -990,6 +1004,7 @@ const NamespaceRow = memo(function NamespaceRow({
   rowKey,
   namespace,
   isDaemonAvailable,
+  isFilteredOut,
   processes,
   restarts,
   cpu,
@@ -1005,6 +1020,7 @@ const NamespaceRow = memo(function NamespaceRow({
   rowKey: string;
   namespace: string;
   isDaemonAvailable: boolean;
+  isFilteredOut: boolean;
   processes: IProcessSummary[];
   restarts: number;
   cpu: number;
@@ -1018,12 +1034,15 @@ const NamespaceRow = memo(function NamespaceRow({
   highlight: RegExp | null;
   isTable: boolean;
 }) {
+  const isFaded = !isDaemonAvailable || isFilteredOut;
+
   return (
     <div
       data-component="NamespaceRow"
       data-row-key={rowKey}
       data-tree-namespace
       data-cursor={isCursor || undefined}
+      data-activity-hidden={isFilteredOut || undefined}
       role="row"
       aria-level={2}
       aria-expanded={isOpen}
@@ -1060,20 +1079,25 @@ const NamespaceRow = memo(function NamespaceRow({
         </button>
         <span
           title={`Namespace ${namespace}`}
-          className={cn(
-            'min-w-0 flex-1 truncate font-mono text-xs',
-            !isDaemonAvailable && 'opacity-55'
-          )}
+          className={cn('min-w-0 flex-1 truncate font-mono text-xs', isFaded && 'opacity-55')}
         >
           <Highlighted text={namespace} regex={highlight} />
         </span>
-        {isDaemonAvailable ? <ProcessStack processes={processes} /> : null}
+        {isDaemonAvailable ? (
+          <ProcessStack processes={processes} className={cn(isFilteredOut && 'opacity-55')} />
+        ) : null}
         {checkState !== null ? (
           <TreeCheckbox state={checkState} label={`Select all in ${namespace}`} />
         ) : null}
       </div>
       {isTable ? (
-        <div className={cn(STATS_GRID_CLASS, 'font-mono text-xs tabular-nums')}>
+        <div
+          className={cn(
+            STATS_GRID_CLASS,
+            'font-mono text-xs tabular-nums',
+            isFilteredOut && 'opacity-55'
+          )}
+        >
           {isDaemonAvailable ? (
             <>
               <div role="cell" className="col-span-3" />
@@ -1114,6 +1138,7 @@ const DaemonRow = memo(function DaemonRow({
   holdsSelection,
   checkState,
   isCursor,
+  isFilteredOut,
   highlight,
   isTable,
 }: {
@@ -1134,6 +1159,7 @@ const DaemonRow = memo(function DaemonRow({
   /** Null when it lists no process to select. */
   checkState: ICheckState | null;
   isCursor: boolean;
+  isFilteredOut: boolean;
   highlight: RegExp | null;
   isTable: boolean;
 }) {
@@ -1147,6 +1173,7 @@ const DaemonRow = memo(function DaemonRow({
       data-row-key={rowKey}
       data-tree-daemon
       data-cursor={isCursor || undefined}
+      data-activity-hidden={isFilteredOut || undefined}
       role="row"
       aria-level={1}
       aria-expanded={isOpen}
@@ -1179,18 +1206,25 @@ const DaemonRow = memo(function DaemonRow({
             className={cn('size-3.5 transition-transform duration-150', isOpen && 'rotate-90')}
           />
         </button>
-        <DaemonStatusIcon status={status} color={color} />
+        <DaemonStatusIcon
+          status={status}
+          color={color}
+          className={cn(isFilteredOut && 'opacity-55')}
+        />
         <button
           type="button"
           tabIndex={-1}
           title={label}
-          className="min-w-0 flex-1 truncate text-left font-mono text-xs font-semibold text-white"
+          className={cn(
+            'min-w-0 flex-1 truncate text-left font-mono text-xs font-semibold text-white',
+            isFilteredOut && 'opacity-55'
+          )}
           style={daemonColorStyle(color)}
         >
           <Highlighted text={label} regex={highlight} />
         </button>
         {isOnline ? (
-          <ProcessStack processes={processes} />
+          <ProcessStack processes={processes} className={cn(isFilteredOut && 'opacity-55')} />
         ) : (
           <span
             className={cn(
@@ -1212,17 +1246,29 @@ const DaemonRow = memo(function DaemonRow({
               <div
                 role="cell"
                 title={location}
-                className="col-span-3 truncate pr-4 pl-5 text-muted"
+                className={cn(
+                  'col-span-3 truncate pr-4 pl-5 text-muted',
+                  isFilteredOut && 'opacity-55'
+                )}
               >
                 {location}
               </div>
-              <div role="cell" className="truncate px-1 text-center">
+              <div
+                role="cell"
+                className={cn('truncate px-1 text-center', isFilteredOut && 'opacity-55')}
+              >
                 {restarts}
               </div>
-              <div role="cell" className="truncate px-4 text-cyan">
+              <div
+                role="cell"
+                className={cn('truncate px-4 text-cyan', isFilteredOut && 'opacity-55')}
+              >
                 {cpu.toFixed(1)}%
               </div>
-              <div role="cell" className="truncate px-4 text-[#73a8ff]">
+              <div
+                role="cell"
+                className={cn('truncate px-4 text-[#73a8ff]', isFilteredOut && 'opacity-55')}
+              >
                 {formatBytes(memory)}
               </div>
               <div className="col-span-3" />

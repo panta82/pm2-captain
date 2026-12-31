@@ -31,7 +31,7 @@ const ACTIVITY_ITEMS: Array<{
 ];
 
 const ITEM_CLASS =
-  'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-panel hover:text-white focus-visible:bg-panel focus-visible:text-white focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent';
+  'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left enabled:hover:bg-panel enabled:hover:text-white focus-visible:bg-panel focus-visible:text-white focus-visible:outline-none disabled:cursor-default';
 
 /**
  * How the tree's processes are ordered, and which of them are listed. Every choice

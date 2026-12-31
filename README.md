@@ -120,6 +120,12 @@ Read [development.md](docs/development.md) for more details.
 
 ## Version history
 
+#### `2.13.0` (2026-12-31)
+
+- Text search now overrides the permanent activity filter so hidden processes and daemons still show up in search results.
+- Rows that would be hidden by the permanent filter appear dimmed during search, while the Sort and filter button keeps its customization badge and remains editable.
+- The "filtered out / Show all" footer now applies only to the permanent filter and hides while searching.
+
 #### `2.12.0` (2026-12-23)
 
 - To stop several processes at once, hold the Stop button for a second. It fills up as you hold it. This replaces the second click on "Really stop?".
